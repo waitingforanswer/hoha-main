@@ -1,8 +1,10 @@
-import { useEffect, useState, useMemo } from "react";
+import { Suspense, lazy, useEffect, useState, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import type { Tables } from "@/integrations/supabase/types";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
 import AdminLayout from "@/components/admin/AdminLayout";
-import PostForm from "@/components/admin/PostForm";
+import { removeUnusedMedia } from "@/lib/postMedia";
+import { getPostImages, getPostVideoFiles } from "@/lib/postContent";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -29,21 +31,10 @@ import { Plus, Search, Pencil, Trash2, FileText, Eye, EyeOff, ArrowUp, ArrowDown
 import { format } from "date-fns";
 import { vi } from "date-fns/locale";
 
-interface Post {
-  id: string;
-  title: string;
-  slug: string;
-  excerpt: string | null;
-  content: string | null;
-  featured_image: string | null;
-  is_published: boolean | null;
-  published_at: string | null;
-  created_at: string;
-  updated_at: string;
-  category_id: string | null;
-  author_name: string | null;
-  updated_by: string | null;
-}
+// Chỉ tải trình soạn thảo khi cần, để trang công khai không bị nặng thêm.
+const PostForm = lazy(() => import("@/components/admin/PostForm"));
+
+type Post = Tables<"posts">;
 
 type SortField = "title" | "is_published" | "published_at" | "updated_at";
 type SortDirection = "asc" | "desc";
@@ -162,21 +153,27 @@ export default function PostsManagement() {
     if (!postToDelete) return;
 
     try {
-      // Delete featured image from storage if exists
-      if (postToDelete.featured_image) {
-        const url = new URL(postToDelete.featured_image);
-        const pathMatch = url.pathname.match(/\/post-images\/(.+)$/);
-        if (pathMatch) {
-          await supabase.storage.from("post-images").remove([pathMatch[1]]);
-        }
-      }
+      const { data: gallery } = await supabase
+        .from("post_images")
+        .select("image_url")
+        .eq("post_id", postToDelete.id);
 
       const { error } = await supabase
         .from("posts")
         .delete()
-        .eq("id", postToDelete.id);
+        .eq("id", postToDelete.id)
+        .select("id")
+        .single();
 
       if (error) throw error;
+
+      // Dọn ảnh, video sau khi bài đã xóa thành công.
+      void removeUnusedMedia([
+        postToDelete.featured_image,
+        ...(gallery || []).map((image) => image.image_url),
+        ...getPostImages(postToDelete.content).map((image) => image.url),
+        ...getPostVideoFiles(postToDelete.content),
+      ]);
 
       toast({ title: "Đã xóa bài viết!" });
       fetchPosts();
@@ -199,7 +196,8 @@ export default function PostsManagement() {
         .from("posts")
         .update({
           is_published: newPublished,
-          published_at: newPublished ? new Date().toISOString() : null,
+          // Giữ nguyên ngày đã chọn khi ẩn rồi hiện lại bài.
+          published_at: post.published_at ?? new Date().toISOString(),
         })
         .eq("id", post.id);
 
@@ -395,15 +393,25 @@ export default function PostsManagement() {
       </div>
 
       {/* Post Form Dialog */}
-      <PostForm
-        open={formOpen}
-        onOpenChange={setFormOpen}
-        post={selectedPost}
-        onSuccess={() => {
-          setFormOpen(false);
-          fetchPosts();
-        }}
-      />
+      {formOpen && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-background">
+              <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+            </div>
+          }
+        >
+          <PostForm
+            key={selectedPost?.id ?? "new"}
+            post={selectedPost}
+            onClose={() => setFormOpen(false)}
+            onSaved={() => {
+              setFormOpen(false);
+              fetchPosts();
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Delete Confirmation */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>

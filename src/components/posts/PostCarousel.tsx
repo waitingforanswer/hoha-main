@@ -76,13 +76,13 @@ export default function PostCarousel({ images, className = "" }: PostCarouselPro
     return (
       <div className={`relative ${className}`}>
         <div
-          className="aspect-[16/10] md:aspect-video rounded-xl md:rounded-2xl overflow-hidden cursor-zoom-in shadow-card"
+          className="aspect-[16/10] md:aspect-video rounded-xl md:rounded-2xl overflow-hidden bg-muted cursor-zoom-in shadow-card"
           onClick={() => openLightbox(0)}
         >
           <img
             src={sortedImages[0].image_url}
             alt={sortedImages[0].caption || ""}
-            className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+            className="w-full h-full object-contain hover:scale-105 transition-transform duration-300"
           />
           <div className="absolute inset-0 bg-black/0 hover:bg-black/10 transition-colors flex items-center justify-center">
             <ZoomIn className="w-8 h-8 text-white opacity-0 hover:opacity-100 transition-opacity" />
@@ -120,13 +120,13 @@ export default function PostCarousel({ images, className = "" }: PostCarouselPro
           {sortedImages.map((image, index) => (
             <CarouselItem key={image.id} className="pl-2 md:pl-4 basis-full">
               <div
-                className="aspect-[16/10] md:aspect-video rounded-xl md:rounded-2xl overflow-hidden cursor-zoom-in shadow-card relative group"
+                className="aspect-[16/10] md:aspect-video rounded-xl md:rounded-2xl overflow-hidden bg-muted cursor-zoom-in shadow-card relative group"
                 onClick={() => openLightbox(index)}
               >
                 <img
                   src={image.image_url}
                   alt={image.caption || ""}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                 />
                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center">
                   <ZoomIn className="w-10 h-10 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -190,7 +190,7 @@ interface LightboxDialogProps {
   onNavigate: (direction: "prev" | "next") => void;
 }
 
-function LightboxDialog({
+export function LightboxDialog({
   open,
   onOpenChange,
   images,

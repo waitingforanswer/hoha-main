@@ -2,13 +2,11 @@ import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { MainLayout } from "@/components/layout";
 import { supabase } from "@/integrations/supabase/client";
-import { Calendar, ArrowLeft, Share2, Clock } from "lucide-react";
-import { format } from "date-fns";
-import { vi } from "date-fns/locale";
+import { ArrowLeft, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import PostCarousel from "@/components/posts/PostCarousel";
+import PostArticle from "@/components/posts/PostArticle";
 
 interface Post {
   id: string;
@@ -65,18 +63,6 @@ export default function PostDetail() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const formatDate = (dateString: string | null) => {
-    if (!dateString) return "";
-    return format(new Date(dateString), "dd MMMM, yyyy", { locale: vi });
-  };
-
-  const estimateReadTime = (content: string | null) => {
-    if (!content) return 1;
-    const wordsPerMinute = 200;
-    const words = content.split(/\s+/).length;
-    return Math.max(1, Math.ceil(words / wordsPerMinute));
   };
 
   const handleShare = async () => {
@@ -147,67 +133,15 @@ export default function PostDetail() {
 
       <article className="pb-12 md:pb-20">
         <div className="container px-4 md:px-6 max-w-3xl mx-auto">
-          {/* Image Gallery Carousel - shown if multiple images */}
-          {galleryImages.length > 0 && (
-            <PostCarousel images={galleryImages} className="mb-6 md:mb-8" />
-          )}
-
-          {/* Featured Image - shown only if no gallery images */}
-          {galleryImages.length === 0 && post.featured_image && (
-            <div className="aspect-[16/10] md:aspect-video rounded-xl md:rounded-2xl overflow-hidden mb-6 md:mb-8 shadow-card">
-              <img
-                src={post.featured_image}
-                alt={post.title}
-                className="w-full h-full object-cover"
-              />
-            </div>
-          )}
-
-          {/* Article Header */}
-          <header className="mb-6 md:mb-8">
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-foreground mb-4 leading-tight">
-              {post.title}
-            </h1>
-
-            <div className="flex flex-wrap items-center gap-4 text-muted-foreground">
-              <div className="flex items-center gap-2">
-                <Calendar className="w-5 h-5" />
-                <time className="text-base">
-                  {formatDate(post.published_at || post.created_at)}
-                </time>
-              </div>
-              <div className="flex items-center gap-2">
-                <Clock className="w-5 h-5" />
-                <span className="text-base">
-                  {estimateReadTime(post.content)} phút đọc
-                </span>
-              </div>
-              {post.author_name && (
-                <div className="flex items-center gap-2">
-                  <span className="text-base">
-                    Tác giả: <span className="font-medium">{post.author_name}</span>
-                  </span>
-                </div>
-              )}
-            </div>
-          </header>
-
-          {/* Excerpt */}
-          {post.excerpt && (
-            <div className="text-lg md:text-xl text-muted-foreground leading-relaxed mb-6 md:mb-8 p-4 md:p-6 bg-muted/30 rounded-xl border-l-4 border-primary">
-              {post.excerpt}
-            </div>
-          )}
-
-          {/* Content */}
-          {post.content && (
-            <div className="prose prose-lg max-w-none text-foreground prose-headings:text-foreground prose-p:text-foreground prose-p:leading-relaxed prose-p:text-base md:prose-p:text-lg prose-a:text-primary prose-strong:text-foreground">
-              {/* Render content - đơn giản là text, có thể nâng cấp thành markdown sau */}
-              <div className="whitespace-pre-wrap text-base md:text-lg leading-relaxed">
-                {post.content}
-              </div>
-            </div>
-          )}
+          <PostArticle
+            title={post.title}
+            excerpt={post.excerpt}
+            content={post.content}
+            featuredImage={post.featured_image}
+            date={post.published_at || post.created_at}
+            authorName={post.author_name}
+            images={galleryImages}
+          />
 
           {/* Share Button - Floating trên mobile */}
           <div className="fixed bottom-6 right-4 md:relative md:bottom-auto md:right-auto md:mt-10">
