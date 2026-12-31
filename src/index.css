@@ -177,6 +177,44 @@
 }
 
 @layer components {
+  /* Nội dung bài viết: dùng chung cho trang công khai và trình soạn thảo */
+  .post-content {
+    @apply text-base leading-relaxed text-foreground md:text-lg;
+    overflow-wrap: anywhere;
+  }
+  .post-content > * + * { @apply mt-4; }
+  .post-content p:empty::before { content: "\00a0"; }
+  .post-content h2 { @apply mt-8 text-2xl font-bold leading-snug md:text-3xl; }
+  .post-content h3 { @apply mt-6 text-xl font-bold leading-snug md:text-2xl; }
+  .post-content ul { @apply list-disc pl-6; }
+  .post-content ol { @apply list-decimal pl-6; }
+  .post-content li + li { @apply mt-1; }
+  .post-content a { @apply text-primary underline; }
+  .post-content hr { @apply my-8 border-border; }
+  .post-content blockquote { @apply rounded-xl border-l-4 border-accent bg-secondary/50 px-4 py-3 md:px-6 md:py-4; }
+  .post-content blockquote p + p { @apply mt-1; }
+
+  .post-content [data-media] { @apply mx-auto my-4 w-full; }
+  .post-content [data-media][data-size="medium"] { @apply sm:w-2/3; }
+  .post-content [data-media][data-size="half"] {
+    @apply sm:mx-1 sm:my-2 sm:inline-block sm:align-top;
+  }
+  @media (min-width: 640px) {
+    .post-content [data-media][data-size="half"] { width: calc(50% - 0.5rem); }
+  }
+  .post-content [data-media] img,
+  .post-content [data-media] video { @apply mx-auto max-h-[80vh] w-auto max-w-full rounded-lg; }
+  .post-content [data-media] video { @apply w-full bg-black; }
+  .post-content [data-media] iframe { @apply aspect-video h-auto w-full rounded-lg border-0; }
+  .post-content [data-media] figcaption { @apply mt-2 text-center text-base text-muted-foreground; }
+  .post-content-view [data-media] img { @apply cursor-zoom-in; }
+
+  .post-content .ProseMirror-selectednode > * { @apply ring-2 ring-primary; }
+  .post-content p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    @apply pointer-events-none float-left h-0 text-muted-foreground;
+  }
+
   .pattern-traditional {
     background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23c4a35a' fill-opacity='0.08'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
   }
