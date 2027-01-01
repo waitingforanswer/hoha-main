@@ -62,13 +62,27 @@ const fetchPost = async (key: string): Promise<PostPreview | null> => {
   return posts[0] ?? null;
 };
 
-const previewTags = (post: PostPreview, origin: string) => {
+/** Ảnh thu nhỏ có tải được không. Chờ quá lâu thì vẫn dùng, vì Netlify chỉ chậm ở lần tạo ảnh đầu tiên. */
+const isImageReady = async (url: string) => {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
+    await response.body?.cancel();
+    if (!response.ok) console.error("post-preview: ảnh thu nhỏ trả về", response.status);
+    return response.ok;
+  } catch {
+    return true;
+  }
+};
+
+const previewTags = async (post: PostPreview, origin: string) => {
   const contentImage = post.content?.match(/<img[^>]+src="([^"]+)"/i)?.[1];
   const source = post.featured_image || post.post_images[0]?.image_url || (contentImage && decodeEntities(contentImage));
   // Ảnh JPG 1200x630: cỡ chuẩn cho ảnh xem trước, và nhẹ hơn nhiều so với ảnh gốc.
-  const image = source
-    ? `${origin}/.netlify/images?${new URLSearchParams({ url: source, w: "1200", h: "630", fit: "cover", fm: "jpg" })}`
-    : `${origin}/logo-gia-pha.png`;
+  const resized =
+    source &&
+    `${origin}/.netlify/images?${new URLSearchParams({ url: source, w: "1200", h: "630", fit: "cover", fm: "jpg" })}`;
+  const useResized = !!resized && (await isImageReady(resized));
+  const image = (useResized ? resized : source) || `${origin}/logo-gia-pha.png`;
   const title = escapeHtml(post.title);
   const description = escapeHtml(describe(post));
 
@@ -81,7 +95,7 @@ const previewTags = (post: PostPreview, origin: string) => {
     `<meta property="og:description" content="${description}" />`,
     `<meta property="og:url" content="${origin}/bai-viet/${encodeURIComponent(post.slug)}" />`,
     `<meta property="og:image" content="${escapeHtml(image)}" />`,
-    ...(source
+    ...(useResized
       ? [`<meta property="og:image:width" content="1200" />`, `<meta property="og:image:height" content="630" />`]
       : []),
     `<meta name="twitter:card" content="summary_large_image" />`,
@@ -109,7 +123,7 @@ export default async (request: Request, context: { next: () => Promise<Response>
   const headers = new Headers(page.headers);
   headers.delete("content-length");
   headers.delete("etag");
-  const tags = previewTags(post, url.origin);
+  const tags = await previewTags(post, url.origin);
   return new Response(
     html.replace(REPLACED_TAGS, "").replace("</head>", () => `  ${tags}\n  </head>`),
     { status: page.status, headers }
