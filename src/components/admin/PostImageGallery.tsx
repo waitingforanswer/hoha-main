@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useImageUpload } from "@/hooks/useImageUpload";
 import { POST_BUCKET } from "@/lib/postMedia";
+import { usePostsApi } from "@/lib/postsApi";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ArrowLeft, ArrowRight, ImagePlus, Loader2, Trash2 } from "lucide-react";
@@ -22,11 +23,13 @@ interface PostImageGalleryProps {
 /** Album ảnh trượt ở đầu bài. Mọi thay đổi chỉ được lưu khi bấm lưu bài viết. */
 export default function PostImageGallery({ items, onChange, onUploaded, onBusyChange }: PostImageGalleryProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { upload } = usePostsApi();
   const { uploading, progress, uploadImages } = useImageUpload({
     bucket: POST_BUCKET,
     folder: "gallery",
     maxSizeMB: 2,
     maxWidthOrHeight: 1920,
+    uploader: upload,
   });
 
   const handleFiles = async (files: File[]) => {

@@ -8,6 +8,8 @@ interface UploadOptions {
   folder?: string;
   maxSizeMB?: number;
   maxWidthOrHeight?: number;
+  /** Cách tải file lên, nếu khác với tải thẳng vào bucket. */
+  uploader?: (folder: string, file: File) => Promise<UploadResult>;
 }
 
 interface UploadResult {
@@ -85,7 +87,7 @@ const compressImage = async (
 };
 
 export function useImageUpload(options: UploadOptions): UseImageUploadReturn {
-  const { bucket, folder = "", maxSizeMB = 2, maxWidthOrHeight = 1920 } = options;
+  const { bucket, folder = "", maxSizeMB = 2, maxWidthOrHeight = 1920, uploader } = options;
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const { toast } = useToast();
@@ -122,6 +124,8 @@ export function useImageUpload(options: UploadOptions): UseImageUploadReturn {
 
       // Compress image
       processedFile = await compressImage(processedFile, maxSizeMB, maxWidthOrHeight);
+
+      if (uploader) return await uploader(folder, processedFile);
 
       // Generate unique filename
       const fileExt = processedFile.name.split(".").pop()?.toLowerCase() || "jpg";
@@ -168,7 +172,7 @@ export function useImageUpload(options: UploadOptions): UseImageUploadReturn {
         setUploading(false);
       }
     },
-    [bucket, folder, maxSizeMB, maxWidthOrHeight]
+    [bucket, folder, maxSizeMB, maxWidthOrHeight, uploader]
   );
 
   const uploadImages = useCallback(
@@ -199,7 +203,7 @@ export function useImageUpload(options: UploadOptions): UseImageUploadReturn {
         setUploading(false);
       }
     },
-    [bucket, folder, maxSizeMB, maxWidthOrHeight]
+    [bucket, folder, maxSizeMB, maxWidthOrHeight, uploader]
   );
 
   const deleteImage = useCallback(

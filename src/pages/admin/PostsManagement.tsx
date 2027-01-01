@@ -1,9 +1,7 @@
 import { Suspense, lazy, useEffect, useState, useMemo } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { useAdminAuth } from "@/hooks/useAdminAuth";
 import AdminLayout from "@/components/admin/AdminLayout";
-import { removeUnusedMedia } from "@/lib/postMedia";
+import { usePostsApi } from "@/lib/postsApi";
 import { getPostImages, getPostVideoFiles } from "@/lib/postContent";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,7 +38,7 @@ type SortField = "title" | "is_published" | "published_at" | "updated_at";
 type SortDirection = "asc" | "desc";
 
 export default function PostsManagement() {
-  const { isAdmin } = useAdminAuth();
+  const api = usePostsApi();
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -55,13 +53,7 @@ export default function PostsManagement() {
   const fetchPosts = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from("posts")
-        .select("*")
-        .order("updated_at", { ascending: false });
-
-      if (error) throw error;
-      setPosts(data || []);
+      setPosts(await api.list());
     } catch (error: any) {
       console.error("Fetch posts error:", error);
       toast({
@@ -76,7 +68,9 @@ export default function PostsManagement() {
 
   useEffect(() => {
     fetchPosts();
-  }, []);
+    // Tải lại khi đổi cách đăng nhập (quản trị viên chính / phụ).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api]);
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -153,24 +147,13 @@ export default function PostsManagement() {
     if (!postToDelete) return;
 
     try {
-      const { data: gallery } = await supabase
-        .from("post_images")
-        .select("image_url")
-        .eq("post_id", postToDelete.id);
-
-      const { error } = await supabase
-        .from("posts")
-        .delete()
-        .eq("id", postToDelete.id)
-        .select("id")
-        .single();
-
-      if (error) throw error;
+      const gallery = await api.gallery(postToDelete.id);
+      await api.remove(postToDelete.id);
 
       // Dọn ảnh, video sau khi bài đã xóa thành công.
-      void removeUnusedMedia([
+      void api.cleanup([
         postToDelete.featured_image,
-        ...(gallery || []).map((image) => image.image_url),
+        ...gallery.map((image) => image.image_url),
         ...getPostImages(postToDelete.content).map((image) => image.url),
         ...getPostVideoFiles(postToDelete.content),
       ]);
@@ -192,16 +175,11 @@ export default function PostsManagement() {
   const togglePublish = async (post: Post) => {
     try {
       const newPublished = !post.is_published;
-      const { error } = await supabase
-        .from("posts")
-        .update({
-          is_published: newPublished,
-          // Giữ nguyên ngày đã chọn khi ẩn rồi hiện lại bài.
-          published_at: post.published_at ?? new Date().toISOString(),
-        })
-        .eq("id", post.id);
-
-      if (error) throw error;
+      await api.save(post.id, {
+        is_published: newPublished,
+        // Giữ nguyên ngày đã chọn khi ẩn rồi hiện lại bài.
+        published_at: post.published_at ?? new Date().toISOString(),
+      });
 
       toast({
         title: newPublished ? "Đã xuất bản bài viết!" : "Đã ẩn bài viết!",

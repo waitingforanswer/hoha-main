@@ -27,7 +27,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { getYoutubeId } from "@/lib/postContent";
-import { MAX_VIDEO_MB, uploadPostVideo } from "@/lib/postMedia";
+import { MAX_VIDEO_MB, validatePostVideo } from "@/lib/postMedia";
+import { usePostsApi } from "@/lib/postsApi";
 import { PostMedia, youtubeNode } from "./PostMediaNode";
 
 interface RichTextEditorProps {
@@ -240,6 +241,7 @@ interface VideoDialogProps {
 }
 
 function VideoDialog({ open, onClose, onInsert, onUploaded, onBusyChange }: VideoDialogProps) {
+  const { upload } = usePostsApi();
   const [link, setLink] = useState("");
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -268,13 +270,14 @@ function VideoDialog({ open, onClose, onInsert, onUploaded, onBusyChange }: Vide
     setUploading(true);
     onBusyChange(true);
     try {
-      const src = await uploadPostVideo(file);
+      await validatePostVideo(file);
+      const { url: src } = await upload("videos", file);
       onUploaded([src]);
       onInsert({ type: "postMedia", attrs: { kind: "video", src, caption: "", size: "full" } });
       setLink("");
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Không thể tải video lên. Vui lòng thử lại.");
+      setError((e as { message?: string })?.message || "Không thể tải video lên. Vui lòng thử lại.");
     } finally {
       setUploading(false);
       onBusyChange(false);

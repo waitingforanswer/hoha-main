@@ -17,3 +17,10 @@ verify_jwt = false
 
 [functions.manage-family-member]
 verify_jwt = false
+
+
+[functions.admin-dashboard-stats]
+verify_jwt = false
+
+[functions.manage-posts]
+verify_jwt = false
