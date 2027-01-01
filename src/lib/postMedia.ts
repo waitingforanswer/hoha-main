@@ -1,12 +1,11 @@
-import { supabase } from "@/integrations/supabase/client";
-
 export const POST_BUCKET = "post-images";
 export const POST_DRAFT_PREFIX = "post-draft:";
 
 // Gói Supabase miễn phí có giới hạn dung lượng và băng thông, nên chỉ nhận clip ngắn.
 export const MAX_VIDEO_MB = 25;
 
-const storagePath = (url: string) => {
+export const storagePath = (url: string | null | undefined): string | null => {
+  if (!url) return null;
   try {
     const match = new URL(url).pathname.match(new RegExp(`/object/public/${POST_BUCKET}/(.+)$`));
     return match ? decodeURIComponent(match[1]) : null;
@@ -15,36 +14,13 @@ const storagePath = (url: string) => {
   }
 };
 
-const localDrafts = () => {
-  const drafts: string[] = [];
+/** File đang được một bản nháp trên máy này dùng. */
+export const usedInLocalDrafts = (path: string) => {
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (key?.startsWith(POST_DRAFT_PREFIX)) drafts.push(localStorage.getItem(key) || "");
+    if (key?.startsWith(POST_DRAFT_PREFIX) && localStorage.getItem(key)?.includes(path)) return true;
   }
-  return drafts.join("\n");
-};
-
-/**
- * Xóa các file không còn bài viết hoặc bản nháp nào dùng tới.
- * Nếu không kiểm tra được thì giữ lại file: thừa file vẫn tốt hơn mất ảnh.
- */
-export const removeUnusedMedia = async (urls: (string | null | undefined)[]) => {
-  const paths = [...new Set(urls.map((url) => url && storagePath(url)).filter(Boolean))] as string[];
-  if (paths.length === 0) return;
-
-  try {
-    const [posts, images] = await Promise.all([
-      supabase.from("posts").select("content, featured_image"),
-      supabase.from("post_images").select("image_url"),
-    ]);
-    if (posts.error || images.error) return;
-
-    const inUse = JSON.stringify([posts.data, images.data]) + localDrafts();
-    const unused = paths.filter((path) => !inUse.includes(path));
-    if (unused.length > 0) await supabase.storage.from(POST_BUCKET).remove(unused);
-  } catch (error) {
-    console.error("Media cleanup error:", error);
-  }
+  return false;
 };
 
 /** Kiểm tra trình duyệt có phát được video không (video HEVC của iPhone thường không phát được). */
@@ -65,7 +41,8 @@ const canPlayVideo = (file: File) =>
     video.src = objectUrl;
   });
 
-export const uploadPostVideo = async (file: File): Promise<string> => {
+/** Báo lỗi dễ hiểu nếu video không phù hợp để tải lên. */
+export const validatePostVideo = async (file: File) => {
   if (!file.type.startsWith("video/")) throw new Error("Vui lòng chọn một file video.");
   if (file.size > MAX_VIDEO_MB * 1024 * 1024) {
     throw new Error(
@@ -77,12 +54,4 @@ export const uploadPostVideo = async (file: File): Promise<string> => {
       "Trình duyệt không phát được định dạng video này nên người xem cũng có thể không xem được. Hãy đăng lên YouTube rồi dán link."
     );
   }
-
-  const ext = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "mp4";
-  const path = `videos/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-  const { error } = await supabase.storage
-    .from(POST_BUCKET)
-    .upload(path, file, { contentType: file.type, cacheControl: "31536000" });
-  if (error) throw error;
-  return supabase.storage.from(POST_BUCKET).getPublicUrl(path).data.publicUrl;
 };

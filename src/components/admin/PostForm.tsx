@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
 import { Eye, Image as ImageIcon, Loader2, PenLine, X } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
 import { useImageUpload } from "@/hooks/useImageUpload";
 import { useToast } from "@/hooks/use-toast";
 import { getPostImages, getPostText, getPostVideoFiles, toEditorHtml } from "@/lib/postContent";
-import { POST_BUCKET, removeUnusedMedia } from "@/lib/postMedia";
+import { POST_BUCKET } from "@/lib/postMedia";
+import { usePostsApi } from "@/lib/postsApi";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -59,7 +59,7 @@ const generateSlug = (text: string) =>
     .replace(/[\s-]+/g, "-") || "bai-viet";
 
 const saveErrorMessage = (error: { code?: string; message?: string }) =>
-  error.code === "42501" || error.code === "PGRST116"
+  ["42501", "PGRST116", "SESSION_EXPIRED"].includes(error.code ?? "")
     ? "Tài khoản này không có quyền lưu bài viết, hoặc phiên đăng nhập đã hết hạn. Nội dung vẫn được giữ trên máy này, hãy đăng nhập lại rồi mở bài để lưu."
     : `${error.message || "Không thể lưu bài viết"}. Nội dung vẫn được giữ trên máy này.`;
 
@@ -70,6 +70,7 @@ const saveErrorMessage = (error: { code?: string; message?: string }) =>
 export default function PostForm({ post, onClose, onSaved }: PostFormProps) {
   const { supabaseUser, appUser } = useAdminAuth();
   const { toast } = useToast();
+  const api = usePostsApi();
   // Tên này hiện công khai trong bài, nên không dùng nguyên địa chỉ email.
   const currentUserName: string =
     supabaseUser?.user_metadata?.full_name || supabaseUser?.email?.split("@")[0] || appUser?.full_name || "Admin";
@@ -96,12 +97,14 @@ export default function PostForm({ post, onClose, onSaved }: PostFormProps) {
     folder: "featured",
     maxSizeMB: 2,
     maxWidthOrHeight: 1920,
+    uploader: api.upload,
   });
   const { uploadImages: uploadContentImages } = useImageUpload({
     bucket: POST_BUCKET,
     folder: "content",
     maxSizeMB: 2,
     maxWidthOrHeight: 1920,
+    uploader: api.upload,
   });
 
   const set = <K extends keyof PostFormValues>(key: K, value: PostFormValues[K]) =>
@@ -115,12 +118,11 @@ export default function PostForm({ post, onClose, onSaved }: PostFormProps) {
   const loadGallery = useCallback(async () => {
     if (!post) return;
     setGalleryStatus("loading");
-    const { data, error } = await supabase
-      .from("post_images")
-      .select("*")
-      .eq("post_id", post.id)
-      .order("sort_order", { ascending: true });
-    if (error) {
+    let data: Tables<"post_images">[];
+    try {
+      data = await api.gallery(post.id);
+    } catch (error) {
+      console.error("Gallery load error:", error);
       setGalleryStatus("error");
       return;
     }
@@ -128,7 +130,7 @@ export default function PostForm({ post, onClose, onSaved }: PostFormProps) {
     setBaseline((current) => ({ ...current, gallery }));
     if (!restored) setValues((current) => ({ ...current, gallery }));
     setGalleryStatus("ready");
-  }, [post, restored]);
+  }, [post, restored, api]);
 
   useEffect(() => {
     void loadGallery();
@@ -197,7 +199,7 @@ export default function PostForm({ post, onClose, onSaved }: PostFormProps) {
 
   const discard = () => {
     clearDraft(post?.id ?? null);
-    void removeUnusedMedia(uploadsRef.current);
+    void api.cleanup(uploadsRef.current);
     uploadsRef.current = [];
   };
 
@@ -223,29 +225,18 @@ export default function PostForm({ post, onClose, onSaved }: PostFormProps) {
     set("featuredImage", result.url);
   };
 
-  const saveGallery = async (postId: string) => {
+  const saveGallery = (postId: string) => {
     const kept = new Set(values.gallery.map((item) => item.id));
-    const removedIds = baseline.gallery.filter((item) => !kept.has(item.id)).map((item) => item.id!);
-    if (removedIds.length > 0) {
-      const { error } = await supabase.from("post_images").delete().in("id", removedIds);
-      if (error) throw error;
-    }
-    const rows = values.gallery.map((item, index) => ({
-      id: item.id,
-      post_id: postId,
-      image_url: item.url,
-      caption: item.caption.trim() || null,
-      sort_order: index,
-    }));
-    for (const { id, ...row } of rows.filter((r) => r.id)) {
-      const { error } = await supabase.from("post_images").update(row).eq("id", id!);
-      if (error) throw error;
-    }
-    const added = rows.filter((r) => !r.id).map(({ id: _id, ...row }) => row);
-    if (added.length > 0) {
-      const { error } = await supabase.from("post_images").insert(added);
-      if (error) throw error;
-    }
+    return api.saveGallery(
+      postId,
+      baseline.gallery.filter((item) => !kept.has(item.id)).map((item) => item.id!),
+      values.gallery.map((item, index) => ({
+        id: item.id,
+        image_url: item.url,
+        caption: item.caption.trim() || null,
+        sort_order: index,
+      }))
+    );
   };
 
   const save = async (publish: boolean) => {
@@ -274,26 +265,24 @@ export default function PostForm({ post, onClose, onSaved }: PostFormProps) {
         updated_by: currentUserName,
       };
 
-      // .select().single() để báo lỗi khi không có quyền, thay vì im lặng không lưu gì.
       if (savedIdRef.current) {
-        const { error } = await supabase.from("posts").update(data).eq("id", savedIdRef.current).select("id").single();
-        if (error) throw error;
+        await api.save(savedIdRef.current, data);
       } else {
         const slug = generateSlug(title);
-        const insert = (value: string) =>
-          supabase.from("posts").insert({ ...data, slug: value }).select("id").single();
-        let result = await insert(slug);
-        // Trùng tiêu đề với bài khác.
-        if (result.error?.code === "23505") result = await insert(`${slug}-${Date.now().toString(36)}`);
-        if (result.error) throw result.error;
-        savedIdRef.current = result.data.id;
+        try {
+          savedIdRef.current = await api.save(null, { ...data, slug });
+        } catch (error) {
+          // Trùng tiêu đề với bài khác.
+          if ((error as { code?: string })?.code !== "23505") throw error;
+          savedIdRef.current = await api.save(null, { ...data, slug: `${slug}-${Date.now().toString(36)}` });
+        }
       }
 
-      await saveGallery(savedIdRef.current!);
+      await saveGallery(savedIdRef.current);
 
       finishedRef.current = true;
       clearDraft(post?.id ?? null);
-      void removeUnusedMedia([
+      void api.cleanup([
         ...uploadsRef.current,
         baseline.featuredImage,
         ...baseline.gallery.map((item) => item.url),
