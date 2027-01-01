@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { Node, mergeAttributes } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
@@ -26,6 +27,35 @@ const mediaAttributes = (kind: MediaKind, src: string, caption: string) => {
 };
 
 const TAGS: Record<MediaKind, string> = { image: "img", video: "video", youtube: "iframe" };
+
+/**
+ * Tiptap vẽ lại khối ảnh chậm hơn một nhịp so với lúc gõ. Nếu ô nhập lấy chữ trực tiếp từ
+ * tài liệu thì bộ gõ tiếng Việt bị ngắt giữa chừng, chữ lặp và nhảy con trỏ.
+ * Vì vậy ô này tự giữ chữ đang gõ, và chỉ lấy lại từ tài liệu khi không được chọn (ví dụ Hoàn tác).
+ */
+function CaptionInput({ value, onChange }: { value: string; onChange: (text: string) => void }) {
+  const [text, setText] = useState(value);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (document.activeElement !== inputRef.current) setText(value);
+  }, [value]);
+
+  return (
+    <input
+      ref={inputRef}
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(e.target.value);
+      }}
+      onBlur={() => setText(value)}
+      placeholder="Chú thích (không bắt buộc)..."
+      aria-label="Chú thích"
+      className="mt-2 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm"
+    />
+  );
+}
 
 function MediaNodeView({ node, editor, getPos, updateAttributes, deleteNode }: NodeViewProps) {
   const { kind, src, caption, size } = node.attrs;
@@ -75,13 +105,7 @@ function MediaNodeView({ node, editor, getPos, updateAttributes, deleteNode }: N
       {kind === "youtube" && (
         <iframe src={src} title={caption || "Video YouTube"} allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
       )}
-      <input
-        value={caption}
-        onChange={(e) => updateAttributes({ caption: e.target.value })}
-        placeholder="Chú thích (không bắt buộc)..."
-        aria-label="Chú thích"
-        className="mt-2 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm"
-      />
+      <CaptionInput value={caption} onChange={(text) => updateAttributes({ caption: text })} />
     </NodeViewWrapper>
   );
 }
