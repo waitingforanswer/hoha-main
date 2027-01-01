@@ -58,8 +58,8 @@ async function authorize(req: Request): Promise<Editor | Response> {
   const queryError = user.error || roles.error || permissions.error;
   if (queryError) throw queryError;
 
-  // Không dùng app_user_has_permission: role USER thường cũng đang được gắn MANAGE_POSTS
-  // trong role_permissions, nên hàm đó sẽ cho mọi thành viên đăng bài.
+  // Không dùng app_user_has_permission vì hàm đó không kiểm tra vai trò quản trị:
+  // người đã bị gỡ vai trò sub_admin nhưng còn quyền cũ vẫn sẽ đăng bài được.
   const roleCodes = (roles.data || []).map((r: any) => r.roles?.code?.toLowerCase());
   const granted = (permissions.data || []).some((p: any) => p.permissions?.code === "MANAGE_POSTS");
   const allowed = roleCodes.includes("admin") || (roleCodes.includes("sub_admin") && granted);
