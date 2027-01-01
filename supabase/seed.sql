@@ -38,13 +38,14 @@ INSERT INTO public.permissions (code, name) VALUES
 ON CONFLICT (code) DO NOTHING;
 
 -- ============================================================
--- 3. ROLE_PERMISSIONS - Gán tất cả permissions cho role USER
+-- 3. ROLE_PERMISSIONS - Role USER chỉ có quyền xem
 -- ============================================================
 INSERT INTO public.role_permissions (role_id, permission_id)
 SELECT r.id, p.id
 FROM public.roles r
 CROSS JOIN public.permissions p
 WHERE r.code = 'USER'
+  AND p.code IN ('VIEW_FAMILY_TREE', 'VIEW_MEMBER_DETAIL')
 ON CONFLICT (role_id, permission_id) DO NOTHING;
 
 -- ============================================================
