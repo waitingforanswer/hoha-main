@@ -2,7 +2,7 @@
  * Gắn Umami (https://umami.is) để thống kê lượt truy cập, không dùng cookie.
  * Mã website không phải bí mật: ai mở website cũng thấy được.
  */
-const UMAMI_WEBSITE_ID = "";
+const UMAMI_WEBSITE_ID = "3103c915-016b-4e10-b0fa-8386deda9a97";
 const UMAMI_SCRIPT = "https://cloud.umami.is/script.js";
 
 interface UmamiPayload {
