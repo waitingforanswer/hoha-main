@@ -39,6 +39,12 @@ export interface FamilyMarriage {
   notes: string | null;
 }
 
+interface FamilyTreeData {
+  members: FamilyMember[];
+  marriages: FamilyMarriage[];
+  settings?: { defaultExpanded?: boolean };
+}
+
 const FamilyTree = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const { session: appSession } = useAppAuth();
@@ -46,7 +52,7 @@ const FamilyTree = () => {
 
   const { data, isLoading } = useQuery({
     queryKey: ["family-members", appSession?.token, supabaseSession?.access_token],
-    queryFn: async () => {
+    queryFn: async (): Promise<FamilyTreeData> => {
       // Get authorization token - prefer app session, fallback to supabase session
       const token = appSession?.token || supabaseSession?.access_token;
       
@@ -70,12 +76,13 @@ const FamilyTree = () => {
         return { members: result as FamilyMember[], marriages: [] as FamilyMarriage[] };
       }
       
-      return result as { members: FamilyMember[]; marriages: FamilyMarriage[] };
+      return result as FamilyTreeData;
     },
   });
 
   const members = data?.members || [];
   const marriages = data?.marriages || [];
+  const defaultExpanded = data?.settings?.defaultExpanded === true;
 
   const filteredMembers = members.filter(member =>
     member.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -131,7 +138,13 @@ const FamilyTree = () => {
               </CardContent>
             </Card>
           ) : (
-            <FamilyTreeView members={filteredMembers} marriages={marriages} />
+            // key: khi cài đặt đổi, dựng lại cây để khung nhìn về đúng vị trí mặc định
+            <FamilyTreeView
+              key={defaultExpanded ? "expanded" : "collapsed"}
+              members={filteredMembers}
+              marriages={marriages}
+              defaultExpanded={defaultExpanded}
+            />
           )}
         </div>
       </section>

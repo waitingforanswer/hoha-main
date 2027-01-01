@@ -45,6 +45,8 @@ interface FamilyMarriage {
 interface FamilyTreeViewProps {
   members: FamilyMember[];
   marriages?: FamilyMarriage[];
+  /** Quản trị viên bật: mọi nhánh mở sẵn, ẩn nút "Mở rộng tất cả" / "Thu gọn" */
+  defaultExpanded?: boolean;
 }
 
 function buildFamilyTree(members: FamilyMember[], marriages: FamilyMarriage[] = []) {
@@ -156,7 +158,7 @@ function getWifeLabel(order: number): string {
   }
 }
 
-export function FamilyTreeView({ members, marriages = [] }: FamilyTreeViewProps) {
+export function FamilyTreeView({ members, marriages = [], defaultExpanded = false }: FamilyTreeViewProps) {
   const isMobile = useIsMobile();
   const [zoom, setZoom] = useState(0.8);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -223,15 +225,16 @@ export function FamilyTreeView({ members, marriages = [] }: FamilyTreeViewProps)
     });
   }, []);
 
-  // Auto-collapse branches from generation 7+
+  // Auto-collapse branches from generation 7+, unless the admin setting keeps the tree expanded
   useEffect(() => {
+    if (defaultExpanded) return;
     const gen7PlusParents = members.filter(m => 
       m.generation >= 7 && hasChildren(m.id) && m.gender === 'male'
     );
     if (gen7PlusParents.length > 0) {
       setCollapsedBranches(new Set(gen7PlusParents.map(m => m.id)));
     }
-  }, [members, hasChildren]);
+  }, [members, hasChildren, defaultExpanded]);
   
   // Zoom toward/from the center of the visible viewport
   const zoomAtCenter = useCallback((newZoom: number) => {
@@ -869,30 +872,34 @@ export function FamilyTreeView({ members, marriages = [] }: FamilyTreeViewProps)
         >
         {isFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
         </Button>
-        <div className="w-px h-6 bg-border mx-1" />
-        {collapsedBranches.size > 0 ? (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setCollapsedBranches(new Set())}
-            title="Mở rộng tất cả"
-            className="text-xs"
-          >
-            Mở rộng tất cả
-          </Button>
-        ) : (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              const parentsWithChildren = members.filter(m => m.generation >= 7 && hasChildren(m.id) && m.gender === 'male');
-              setCollapsedBranches(new Set(parentsWithChildren.map(m => m.id)));
-            }}
-            title="Thu gọn từ đời 7"
-            className="text-xs"
-          >
-            Thu gọn
-          </Button>
+        {!defaultExpanded && (
+          <>
+            <div className="w-px h-6 bg-border mx-1" />
+            {collapsedBranches.size > 0 ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCollapsedBranches(new Set())}
+                title="Mở rộng tất cả"
+                className="text-xs"
+              >
+                Mở rộng tất cả
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const parentsWithChildren = members.filter(m => m.generation >= 7 && hasChildren(m.id) && m.gender === 'male');
+                  setCollapsedBranches(new Set(parentsWithChildren.map(m => m.id)));
+                }}
+                title="Thu gọn từ đời 7"
+                className="text-xs"
+              >
+                Thu gọn
+              </Button>
+            )}
+          </>
         )}
         <div className="flex items-center gap-1 text-xs text-muted-foreground ml-2">
           <Move className="h-3 w-3" />

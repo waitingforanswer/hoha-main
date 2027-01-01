@@ -298,6 +298,16 @@ const Help = () => {
                 </Alert>
               </div>
 
+              {/* Mở sẵn cây gia phả */}
+              <div className="space-y-3 rounded-lg border p-4">
+                <h4 className="font-medium">Mở sẵn cây gia phả</h4>
+                <p className="text-sm text-muted-foreground">
+                  Công tắc <strong>"Mở sẵn tất cả các nhánh trên cây gia phả"</strong> nằm phía trên danh sách
+                  thành viên. Bật: người xem thấy toàn bộ các đời ngay khi vào trang. Tắt: các nhánh từ đời 7
+                  được thu gọn, người xem bấm để mở.
+                </p>
+              </div>
+
               {/* QR Code */}
               <div className="space-y-3 rounded-lg border p-4">
                 <div className="flex items-center gap-2">

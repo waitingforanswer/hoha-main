@@ -93,7 +93,7 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json();
-    const { action, memberId, memberData, marriageData, marriageId, avatarData } = body;
+    const { action, memberId, memberData, marriageData, marriageId, avatarData, defaultExpanded } = body;
 
     let result;
 
@@ -382,6 +382,29 @@ Deno.serve(async (req) => {
           );
         }
         break;
+
+      case "set_tree_default_expanded": {
+        if (typeof defaultExpanded !== "boolean") {
+          return new Response(
+            JSON.stringify({ error: "Missing defaultExpanded for set_tree_default_expanded" }),
+            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+
+        const { error: settingError } = await supabaseAdmin
+          .from("site_settings")
+          .upsert({
+            key: "tree_default_expanded",
+            value: defaultExpanded,
+            updated_at: new Date().toISOString(),
+            updated_by: updatedByUsername,
+          });
+
+        if (settingError) throw settingError;
+        result = { defaultExpanded };
+        console.log("Set tree default expanded:", defaultExpanded);
+        break;
+      }
 
       default:
         return new Response(

@@ -121,6 +121,15 @@ Deno.serve(async (req) => {
       );
     }
     
+    // Cài đặt hiển thị cây; lỗi đọc thì coi như tắt để cây vẫn hiện bình thường
+    const { data: expandedSetting, error: settingError } = await supabaseAdmin
+      .from("site_settings")
+      .select("value")
+      .eq("key", "tree_default_expanded")
+      .maybeSingle();
+    if (settingError) console.error("Error fetching tree setting:", settingError);
+    const settings = { defaultExpanded: expandedSetting?.value === true };
+
     // Fetch marriages data
     const { data: marriages, error: marriagesError } = await supabaseAdmin
       .from("family_marriages")
@@ -132,7 +141,7 @@ Deno.serve(async (req) => {
       // Don't fail, just return members without marriages
       console.log(`Returning ${members?.length || 0} family members (no marriages data)`);
       return new Response(
-        JSON.stringify({ members: members || [], marriages: [] }),
+        JSON.stringify({ members: members || [], marriages: [], settings }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -140,7 +149,7 @@ Deno.serve(async (req) => {
     console.log(`Returning ${members?.length || 0} family members, ${marriages?.length || 0} marriages`);
     
     return new Response(
-      JSON.stringify({ members: members || [], marriages: marriages || [] }),
+      JSON.stringify({ members: members || [], marriages: marriages || [], settings }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
     
