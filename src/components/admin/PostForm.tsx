@@ -265,16 +265,17 @@ export default function PostForm({ post, onClose, onSaved }: PostFormProps) {
         updated_by: currentUserName,
       };
 
-      if (savedIdRef.current) {
-        await api.save(savedIdRef.current, data);
+      // Slug là đường link của bài, nên bài đang đăng thì giữ nguyên để link đã gửi không bị hỏng.
+      if (post && (post.is_published || title === post.title)) {
+        await api.save(post.id, data);
       } else {
         const slug = generateSlug(title);
         try {
-          savedIdRef.current = await api.save(null, { ...data, slug });
+          savedIdRef.current = await api.save(savedIdRef.current, { ...data, slug });
         } catch (error) {
           // Trùng tiêu đề với bài khác.
           if ((error as { code?: string })?.code !== "23505") throw error;
-          savedIdRef.current = await api.save(null, { ...data, slug: `${slug}-${Date.now().toString(36)}` });
+          savedIdRef.current = await api.save(savedIdRef.current, { ...data, slug: `${slug}-${Date.now().toString(36)}` });
         }
       }
 
