@@ -5,8 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { ArrowLeft, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { toast } from "sonner";
 import PostArticle from "@/components/posts/PostArticle";
+import SharePostDialog from "@/components/posts/SharePostDialog";
 
 interface Post {
   id: string;
@@ -31,6 +31,7 @@ export default function PostDetail() {
   const [post, setPost] = useState<Post | null>(null);
   const [galleryImages, setGalleryImages] = useState<PostImage[]>([]);
   const [loading, setLoading] = useState(true);
+  const [shareOpen, setShareOpen] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -62,26 +63,6 @@ export default function PostDetail() {
       console.error("Error fetching post:", error);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleShare = async () => {
-    const url = window.location.href;
-    const title = post?.title || "Bài viết";
-
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title,
-          url,
-        });
-      } catch (error) {
-        // User cancelled or error
-      }
-    } else {
-      // Fallback: copy to clipboard
-      await navigator.clipboard.writeText(url);
-      toast.success("Đã sao chép liên kết!");
     }
   };
 
@@ -146,7 +127,8 @@ export default function PostDetail() {
           {/* Share Button - Floating trên mobile */}
           <div className="fixed bottom-6 right-4 md:relative md:bottom-auto md:right-auto md:mt-10">
             <Button
-              onClick={handleShare}
+              onClick={() => setShareOpen(true)}
+              aria-label="Chia sẻ bài viết"
               size="lg"
               variant="outline"
               className="rounded-full shadow-lg md:shadow-none h-14 w-14 md:h-auto md:w-auto md:px-6 md:py-3"
@@ -157,6 +139,12 @@ export default function PostDetail() {
           </div>
         </div>
       </article>
+
+      <SharePostDialog
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        url={`${window.location.origin}/bai-viet/${post.id}`}
+      />
     </MainLayout>
   );
 }
