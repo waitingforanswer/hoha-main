@@ -10,6 +10,7 @@ import SharePostDialog from "@/components/posts/SharePostDialog";
 
 interface Post {
   id: string;
+  slug: string;
   title: string;
   excerpt: string | null;
   content: string | null;
@@ -26,39 +27,44 @@ interface PostImage {
   sort_order: number;
 }
 
+// Link cũ dùng mã bài viết, link mới dùng tiêu đề không dấu. Cả hai đều phải mở được.
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 export default function PostDetail() {
-  const { id } = useParams<{ id: string }>();
+  const { slug } = useParams<{ slug: string }>();
   const [post, setPost] = useState<Post | null>(null);
   const [galleryImages, setGalleryImages] = useState<PostImage[]>([]);
   const [loading, setLoading] = useState(true);
   const [shareOpen, setShareOpen] = useState(false);
 
   useEffect(() => {
-    if (id) {
-      fetchPost(id);
+    if (slug) {
+      fetchPost(slug);
     }
-  }, [id]);
+  }, [slug]);
 
-  const fetchPost = async (postId: string) => {
+  useEffect(() => {
+    if (!post) return;
+    document.title = post.title;
+    return () => {
+      document.title = "Gia Phả Dòng Họ Hà Quang";
+    };
+  }, [post]);
+
+  const fetchPost = async (key: string) => {
     try {
-      // Fetch post and gallery images in parallel
-      const [postResult, imagesResult] = await Promise.all([
-        supabase
-          .from("posts")
-          .select("*")
-          .eq("id", postId)
-          .eq("is_published", true)
-          .single(),
-        supabase
-          .from("post_images")
-          .select("*")
-          .eq("post_id", postId)
-          .order("sort_order", { ascending: true }),
-      ]);
+      const { data, error } = await supabase
+        .from("posts")
+        .select("*, post_images(*)")
+        .eq(UUID.test(key) ? "id" : "slug", key)
+        .eq("is_published", true)
+        .order("sort_order", { referencedTable: "post_images", ascending: true })
+        .single();
 
-      if (postResult.error) throw postResult.error;
-      setPost(postResult.data);
-      setGalleryImages(imagesResult.data || []);
+      if (error) throw error;
+      const { post_images, ...postData } = data;
+      setPost(postData);
+      setGalleryImages(post_images);
     } catch (error) {
       console.error("Error fetching post:", error);
     } finally {
@@ -143,7 +149,7 @@ export default function PostDetail() {
       <SharePostDialog
         open={shareOpen}
         onOpenChange={setShareOpen}
-        url={`${window.location.origin}/bai-viet/${post.id}`}
+        url={`${window.location.origin}/bai-viet/${post.slug}`}
       />
     </MainLayout>
   );

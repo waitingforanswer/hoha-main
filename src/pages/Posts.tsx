@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 interface Post {
   id: string;
+  slug: string;
   title: string;
   excerpt: string | null;
   content: string | null;
@@ -178,7 +179,7 @@ function TimelineCard({ post, index, formatDate }: TimelineCardProps) {
       <div className={`hidden sm:flex items-center ${isEven ? 'flex-row' : 'flex-row-reverse'}`}>
         {/* Content Side */}
         <div className={`w-5/12 ${isEven ? 'pr-8 text-right' : 'pl-8 text-left'}`}>
-          <Link to={`/bai-viet/${post.id}`} className="group block">
+          <Link to={`/bai-viet/${post.slug}`} className="group block">
             <article className="bg-card rounded-2xl shadow-card hover:shadow-elegant transition-all duration-300 overflow-hidden border border-border/50 hover:border-primary/30">
               {post.featured_image && (
                 <div className="aspect-video overflow-hidden">
@@ -227,7 +228,7 @@ function TimelineCard({ post, index, formatDate }: TimelineCardProps) {
         {/* Timeline Dot */}
         <div className="absolute left-2 w-5 h-5 rounded-full bg-accent border-4 border-background shadow-md z-10" />
         
-        <Link to={`/bai-viet/${post.id}`} className="group block">
+        <Link to={`/bai-viet/${post.slug}`} className="group block">
           <article className="bg-card rounded-xl shadow-card active:shadow-lg transition-all duration-200 overflow-hidden border border-border/50 active:border-primary/30">
             {post.featured_image && (
               <div className="aspect-[16/10] overflow-hidden">

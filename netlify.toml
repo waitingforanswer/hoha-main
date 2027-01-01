@@ -1,0 +1,3 @@
+# Cho phép Netlify thu nhỏ ảnh bìa bài viết (lưu trên Supabase) để làm ảnh xem trước khi chia sẻ link.
+[images]
+  remote_images = ['https://eqykawgqqrbnvgxoiihr\.supabase\.co/storage/v1/object/public/.*']
