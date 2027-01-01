@@ -7,6 +7,7 @@ import MemberQRCode from "@/components/admin/MemberQRCode";
 import ExcelImport from "@/components/admin/ExcelImport";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -60,6 +61,9 @@ const AdminMembers = () => {
   const [sortField, setSortField] = useState<SortField>("updated_at");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [currentPage, setCurrentPage] = useState(1);
+  // null: máy chủ chưa trả về cài đặt này
+  const [treeExpanded, setTreeExpanded] = useState<boolean | null>(null);
+  const [savingTreeExpanded, setSavingTreeExpanded] = useState(false);
   const { toast } = useToast();
   
   const token = supabaseSession?.access_token || appSession?.token;
@@ -98,6 +102,7 @@ const AdminMembers = () => {
         setMembers(data as FamilyMember[]);
       } else if (data && Array.isArray(data.members)) {
         setMembers(data.members as FamilyMember[]);
+        setTreeExpanded(data.settings?.defaultExpanded ?? null);
       } else {
         setMembers([]);
       }
@@ -238,6 +243,31 @@ const AdminMembers = () => {
     setDeleteDialogOpen(true);
   };
 
+  const handleTreeExpandedChange = async (checked: boolean) => {
+    setSavingTreeExpanded(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("manage-family-member", {
+        headers: { Authorization: `Bearer ${token}` },
+        body: { action: "set_tree_default_expanded", defaultExpanded: checked },
+      });
+      if (error || data?.error) throw error || new Error(data.error);
+
+      setTreeExpanded(checked);
+      toast({
+        title: checked ? "Đã bật mở sẵn cây gia phả" : "Đã tắt mở sẵn cây gia phả",
+        description: "Người xem sẽ thấy thay đổi khi tải lại trang Cây Gia Phả.",
+      });
+    } catch (error) {
+      console.error("Save tree setting error:", error);
+      toast({
+        title: "Chưa lưu được cài đặt",
+        description: "Vui lòng thử lại. Nếu vẫn lỗi, hãy đăng xuất rồi đăng nhập lại.",
+        variant: "destructive",
+      });
+    }
+    setSavingTreeExpanded(false);
+  };
+
   const handleDelete = async () => {
     if (!memberToDelete) return;
 
@@ -305,6 +335,23 @@ const AdminMembers = () => {
               Thêm thành viên
             </Button>
           </div>
+        </div>
+
+        {/* Cài đặt hiển thị cây gia phả */}
+        <div className="flex items-center justify-between gap-4 rounded-lg border bg-card p-4">
+          <label htmlFor="tree-expanded" className="cursor-pointer">
+            <span className="font-medium">Mở sẵn tất cả các nhánh trên cây gia phả</span>
+            <span className="mt-1 block text-sm text-muted-foreground">
+              Bật: người xem thấy toàn bộ các đời ngay khi vào trang. Tắt: các nhánh từ đời 7 được
+              thu gọn, người xem bấm để mở.
+            </span>
+          </label>
+          <Switch
+            id="tree-expanded"
+            checked={treeExpanded === true}
+            disabled={treeExpanded === null || savingTreeExpanded}
+            onCheckedChange={handleTreeExpandedChange}
+          />
         </div>
 
         {/* Search */}
