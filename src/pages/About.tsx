@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { 
   FileText, 
   Users, 
@@ -160,7 +161,11 @@ const About = () => {
     <MainLayout>
       {/* Hero Section */}
       <section 
-        className="relative flex min-h-[300px] items-center justify-center bg-cover bg-center py-16 md:min-h-[400px] md:py-24"
+        className={cn(
+          "relative flex min-h-[300px] items-center justify-center bg-cover bg-center py-16 md:min-h-[400px] md:py-24",
+          // Có hình nền thì bỏ họa tiết dấu cộng (section::before trong index.css) để không che hình
+          hero?.background_image && "before:hidden"
+        )}
         style={{
           backgroundImage: hero?.background_image 
             ? `linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)), url(${hero.background_image})`
